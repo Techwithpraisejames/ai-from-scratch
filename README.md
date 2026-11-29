@@ -4,6 +4,8 @@ A practical, beginner-friendly collection of lessons, code examples, and exercis
 
 Start with the fundamentals, explore the examples, and work through the exercises at your own pace. The material is designed for people new to AI; some later examples may require basic Python knowledge.
 
+**[Explore the free course and interactive experiments](https://ai-from-scratch-for-beginners.vercel.app/)**
+
 ## Start here
 
 ### AI vs. Machine Learning vs. Deep Learning
@@ -38,11 +40,12 @@ Use the OpenAI API to compare four prompting configurations across 50 labeled su
 
 Train a small neural network on XOR to see forward propagation, loss, backpropagation, and parameter updates in action.
 
+- **Watch the lesson:** [How Neural Networks Learn: Backpropagation Explained with PyTorch](https://youtu.be/VMNI1sekDx4)
 - **Explore the materials:** [Lesson notes, Python experiment, setup, and exercises](week-05-neural-networks-backpropagation/README.md)
 
 ### Embeddings and Semantic Search
 
-Explore learned text representations, cosine similarity, and semantic retrieval with EmbeddingGemma 2.
+Build a semantic document search engine and search photographs using natural-language queries with EmbeddingGemma 2. Learn how embeddings, vector normalization, and cosine similarity power retrieval.
 
 - **Explore the materials:** [Lesson code, dataset, and exercises](week-06-embeddings-semantic-search/README.md)
 
@@ -55,6 +58,3 @@ Explore learned text representations, cosine similarity, and semantic retrieval 
 
 Each lesson folder is intended to keep its explanations, code, and exercises together so you can revisit or reproduce the examples without following a publishing schedule. Check individual folders for setup instructions and required files.
 
-## A note on the examples
-
-Examples are educational and intentionally simplified. 

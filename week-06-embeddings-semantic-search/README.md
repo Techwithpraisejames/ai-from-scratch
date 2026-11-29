@@ -23,8 +23,7 @@ For optional image retrieval, provide your own folder of images:
 ```powershell
 python image_search.py ./photos "a person at the beach"
 ```
-
-The scripts follow the [EmbeddingGemma 2 documentation](https://huggingface.co/docs/transformers/model_doc/embedding_gemma2). Runtime results have not yet been verified.
+ 
 
 ## Exercises
 

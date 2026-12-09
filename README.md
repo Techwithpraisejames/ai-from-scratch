@@ -47,6 +47,7 @@ Train a small neural network on XOR to see forward propagation, loss, backpropag
 
 Build a semantic document search engine and search photographs using natural-language queries with EmbeddingGemma 2. Learn how embeddings, vector normalization, and cosine similarity power retrieval.
 
+- **Watch the lesson:** [Embeddings and Semantic Search Explained with Python](https://youtu.be/oI4llQrDuqk)
 - **Explore the materials:** [Lesson code, dataset, and exercises](week-06-embeddings-semantic-search/README.md)
 
 ## How to use this repository

@@ -2,6 +2,8 @@
 
 **AI From Scratch — Week 6**
 
+**[Watch the lesson](https://youtu.be/oI4llQrDuqk)**
+
 How can a search engine find a document when your query uses completely different words? How can you find a photograph by describing what is inside it?
 
 In this lesson, you'll build both search systems using Google's EmbeddingGemma 2. The model runs locally after the initial download, without a paid inference API or vector database.

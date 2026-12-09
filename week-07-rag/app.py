@@ -1,4 +1,5 @@
 import os
+import re
 import streamlit as st
 from dotenv import load_dotenv
 from openai import OpenAI
@@ -14,6 +15,12 @@ st.caption("Ask about the fictional company handbook.")
 def resources():
     chunks, vectors = load_index()
     return load_model(), chunks, vectors
+
+def format_passage(text):
+    """Display retrieved Markdown as readable text without broken local links."""
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)
+    text = re.sub(r"(?<!\S)#{1,6}\s+", "", text)
+    return text
 
 try:
     model, chunks, vectors = resources()
@@ -35,8 +42,8 @@ def show(message):
         if message.get("hits"):
             with st.expander("Retrieved passages"):
                 for i, hit in enumerate(message["hits"], 1):
-                    st.write(f"[{i}] {hit['source']}")
-                    st.write(hit["text"])
+                    st.caption(f"[{i}] {hit['source']}")
+                    st.markdown(format_passage(hit["text"]))
 
 for message in st.session_state.messages:
     show(message)

@@ -16,7 +16,7 @@ python ingest.py
 python -m pytest -q
 ```
 
-Copy .env.example to .env and supply your own OpenAI API key and an available Responses API model. The first embedding run requires model download and any applicable Hugging Face access. Generation sends retrieved passages to OpenAI and may incur API charges. All bundled documents are fictional.
+Copy .env.example to .env and supply your own OpenAI API key and the default generation model, `gpt-6.2-sol` (or another available Responses API model). The first embedding run requires model download and any applicable Hugging Face access. Generation sends retrieved passages to OpenAI and may incur API charges. All bundled documents are fictional.
 
 ```bash
 python rag.py "Can I carry unused annual leave into next year?"

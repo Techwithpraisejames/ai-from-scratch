@@ -1,6 +1,6 @@
 # How Neural Networks Learn: Backpropagation Explained with PyTorch
 
-**AI From Scratch — Week 5**
+**AI From Scratch | Week 5**
 
 [Watch the video lesson on YouTube](https://youtu.be/VMNI1sekDx4)
 
@@ -15,6 +15,22 @@ In this lesson, you'll train a small neural network on the XOR problem and obser
 - **Backpropagation:** `loss.backward()` uses automatic differentiation and the chain rule to compute parameter gradients.
 - **Optimization:** `optimizer.step()` uses those gradients to update parameters. Backpropagation calculates gradients; the optimizer performs the updates.
 
+## Architecture
+
+```mermaid
+flowchart TD
+A[Two binary inputs] --> B[Linear layer: 4 hidden units]
+    B --> C[Tanh activation]
+    C --> D[Linear layer: 1 logit]
+    D --> E[Binary cross-entropy loss]
+    T[Target] --> E
+    E --> F[Backpropagation: gradients]
+    F --> G[Adam: parameter updates]
+    G --> B
+    G --> D
+    D --> H[Sigmoid probability for display]
+```
+
 ## The XOR problem
 
 | Input A | Input B | Target |
@@ -26,11 +42,13 @@ In this lesson, you'll train a small neural network on the XOR problem and obser
 
 The model architecture is **2 inputs → 4 hidden neurons with Tanh → 1 output logit**. Sigmoid converts the output logit into a probability for display. The model trains on all four XOR examples to demonstrate how nonlinear layers learn the XOR pattern.
 
-## Files
+## Project files
 
-- [`train_xor.py`](train_xor.py): complete training experiment
-- [`requirements.txt`](requirements.txt): dependency range
-- [`exercises.md`](exercises.md): experiments to try after the first run
+| File | Purpose |
+| --- | --- |
+| [train_xor.py](train_xor.py) | Defines the model, trains it and prints predictions and parameter changes. |
+| [requirements.txt](requirements.txt) | PyTorch dependency range. |
+| [exercises.md](exercises.md) | Follow-up experiments. |
 
 ## Run locally
 
@@ -71,11 +89,18 @@ python -m pip install -r requirements.txt
 python train_xor.py
 ```
 
-## What to look for
+## Recorded results
 
 The terminal shows initial predictions, a sample weight before training, loss at epochs 1 and 500–3000, the same weight after training, and final probabilities and predicted classes.
 
-In the recorded experiment, loss decreased from 0.759778 to 0.000040, and the final predicted classes were `[0, 1, 1, 0]`. Exact losses, weights, and probabilities can differ across PyTorch versions and platforms. If they don't converge, preserve your terminal output and check the environment before modifying the experiment.
+| Metric | Recorded result |
+| --- | --- |
+| Loss at epoch 1 | 0.759778 |
+| Loss at epoch 3000 | 0.000040 |
+| Predicted classes | `[0, 1, 1, 0]` |
+| Expected classes | `[0, 1, 1, 0]` |
+
+The experiment uses Adam with learning rate 0.1, seed 42 and 3,000 epochs. All four XOR examples are used for training; the final predictions demonstrate fitting the training pattern. Exact losses, weights, and probabilities can differ across PyTorch versions and platforms. If they don't converge, preserve your terminal output and check the environment before modifying the experiment.
 
 The training cycle is:
 
@@ -91,4 +116,11 @@ The example sets random seeds and uses CPU-compatible operations. The dependency
 
 Complete the [exercises](exercises.md) after your first run.
 
-Next: [Week 6 — Embeddings and Semantic Search](../week-06-embeddings-semantic-search/README.md).
+
+## Continue learning
+
+Previous: [Week 4](../week-04-prompt-engineering/README.md).
+
+Next: [Week 6](../week-06-embeddings-semantic-search/README.md).
+
+[Course website](https://ai-from-scratch-for-beginners.vercel.app/)

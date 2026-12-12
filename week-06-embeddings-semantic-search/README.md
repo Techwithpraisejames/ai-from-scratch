@@ -1,6 +1,6 @@
 # Embeddings and Semantic Search with Python
 
-**AI From Scratch — Week 6**
+**AI From Scratch | Week 6**
 
 **[Watch the lesson](https://youtu.be/oI4llQrDuqk)**
 
@@ -16,7 +16,34 @@ In this lesson, you'll build both search systems using Google's EmbeddingGemma 2
 - How to evaluate retrieval using Hit@1 and Hit@3.
 - How multimodal embeddings enable text-to-image retrieval.
 
-## Files
+## Architecture
+
+```mermaid
+flowchart TD
+A[24 support documents] --> B[Document embeddings]
+    Q[Text query] --> C[Query embedding]
+    B --> D[Normalize and compare cosine similarity]
+    C --> D
+    D --> E[Ranked semantic results]
+    A --> F[Unique word overlap]
+    Q --> F
+    F --> G[Ranked keyword results]
+    E --> H[Hit at 1 and Hit at 3]
+    G --> H
+```
+
+For the image experiment, photographs and text queries are encoded into compatible vectors and ranked by cosine similarity.
+
+```mermaid
+flowchart TD
+A[Local photos] --> B[RGB conversion and image embeddings]
+    Q[Text description] --> C[Query embedding]
+    B --> D[Normalize and score]
+    C --> D
+    D --> E[Top three photographs]
+```
+
+## Project files
 
 | File | Purpose |
 | --- | --- |
@@ -152,6 +179,6 @@ Use queries that describe your own photographs. The script prints the top three 
 
 Previous lesson: [Week 5 — Neural Networks and Backpropagation](../week-05-neural-networks-backpropagation/README.md).
 
-Next, we'll use document retrieval to supply relevant context to a language model in a retrieval-augmented generation (RAG) application.
+Next: [Week 7 — Retrieval-Augmented Generation](../week-07-rag/README.md). We'll use document retrieval to supply relevant context to a language model.
 
 [Explore the AI From Scratch course](https://ai-from-scratch-for-beginners.vercel.app/)

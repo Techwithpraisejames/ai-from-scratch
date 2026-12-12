@@ -1,6 +1,6 @@
 # Prompt Engineering: Design, Test, and Evaluate AI Instructions
 
-**AI From Scratch — Week 4**
+**AI From Scratch | Week 4**
 
 **Watch the lesson:** [Prompt Engineering Explained: 4 Techniques Tested with Python](https://youtu.be/zyeF_r8LdiI)
 
@@ -14,6 +14,18 @@ In [Week 3](../week-03-how-llms-work/README.md), we explored tokens, next-token 
 - **API instructions:** how developer-provided instructions differ from user input.
 - **Structured outputs:** enforcing a JSON schema via an API, rather than merely requesting JSON in text.
 - **Evaluation:** accuracy, exact-format compliance, failures, and token usage.
+
+## Architecture
+
+```mermaid
+flowchart TD
+A[50 labeled support tickets] --> B[Four prompt configurations]
+    B --> C[OpenAI Responses API]
+    C --> D[Parse category and raw output]
+    D --> E[Compare with expected label]
+    E --> F[Accuracy and format compliance]
+    D --> G[results.csv]
+```
 
 ## The experiment
 
@@ -79,13 +91,35 @@ The script prints a summary and writes `results.csv` locally with one row per re
 
 Errors count as failures. The script does not set `temperature` because GPT-6 Luna rejects that parameter. Identical outputs are not guaranteed across runs or model updates. The 50 authored examples are a small teaching dataset, not a production benchmark. Few-shot examples are **not drawn from these 50 evaluation rows**.
 
-The video demonstrates the completed evaluation: basic 0/50 exact matches, structured 49/50, few-shot 50/50, and schema 50/50. Run the experiment and inspect the raw outputs alongside the scores.
+## Recorded results
 
-## Files
+| Configuration | Exact matches | Accuracy |
+| --- | ---: | ---: |
+| Basic | 0/50 | 0% |
+| Structured | 49/50 | 98% |
+| Few-shot | 50/50 | 100% |
+| Schema | 50/50 | 100% |
 
-- [`evaluate_prompts.py`](evaluate_prompts.py) — API calls and evaluation
-- [`data/support_tickets.csv`](data/support_tickets.csv) — 50 labeled examples
-- [`requirements.txt`](requirements.txt) — Python dependency
-- [`exercises.md`](exercises.md) — follow-up experiments
+These are exact-label matches from the recorded evaluation. A basic response may express the right category without returning the exact label. Inspect the raw responses and format compliance separately before interpreting the scores.
 
-**Next:** [Week 5 — Neural Networks and Backpropagation](../week-05-neural-networks-backpropagation/README.md).
+## Project files
+
+| File | Purpose |
+| --- | --- |
+| [evaluate_prompts.py](evaluate_prompts.py) | Builds each configuration, calls the API and evaluates outputs. |
+| [data/support_tickets.csv](data/support_tickets.csv) | 50 labeled evaluation tickets. |
+| [requirements.txt](requirements.txt) | Python dependencies. |
+| [.env.example](.env.example) | API configuration template. |
+| [exercises.md](exercises.md) | Follow-up experiments. |
+
+## Next steps
+
+Inspect the per-ticket results, compare accuracy with format compliance and try the [exercises](exercises.md).
+
+## Continue learning
+
+Previous: [Week 3](../week-03-how-llms-work/README.md).
+
+Next: [Week 5](../week-05-neural-networks-backpropagation/README.md).
+
+[Course website](https://ai-from-scratch-for-beginners.vercel.app/)

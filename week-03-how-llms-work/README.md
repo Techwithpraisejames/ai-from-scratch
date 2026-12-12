@@ -1,35 +1,41 @@
 # How Large Language Models Work: Tokens and Text Generation
 
-This lesson follows the [spam-classifier experiment](../week-02-how-models-learn/README.md). The previous classifier predicted **spam** or **ham**. Here, a pretrained *causal language model* predicts tokens and generates a sequence of text.
+**AI From Scratch | Week 3**
 
-You will run **HuggingFaceTB/SmolLM2-135M**, a compact pretrained causal language model released in 2024, locally on your laptop using Python and VS Code. It is useful for demonstrating the mechanics of generation, but its small size means it is **not** representative of the capabilities of modern chat assistants.
+Run the pretrained HuggingFaceTB/SmolLM2-135M model locally and inspect how a language model converts text into tokens, calculates next-token probabilities and generates text through different decoding strategies.
 
-**Watch the video lesson:** [How Large Language Models Work: Tokens and Text Generation](https://youtu.be/2D8bazmxERg)
-
-## Files
-
-- [`explore_language_model.py`](explore_language_model.py) — token inspection, next-token probabilities, greedy generation, and seeded sampling.
-- [`requirements.txt`](requirements.txt) — pinned Python dependencies.
-- [`exercises.md`](exercises.md) — reproducible experiments and reflection questions.
-- [`.gitignore`](.gitignore) — excludes local virtual environments, caches, and Python artifacts.
+[Watch the video lesson](https://youtu.be/2D8bazmxERg) | [Course website](https://ai-from-scratch-for-beginners.vercel.app/)
 
 ## What you'll learn
 
-1. **Tokens:** A tokenizer turns text into token IDs. Tokens can represent words, word fragments, or punctuation.
-2. **Next-token prediction:** The model produces scores for possible next tokens. Softmax converts those scores into a probability distribution.
-3. **Autoregressive generation:** The model repeatedly selects a next token and uses the growing sequence as context.
-4. **Decoding:** Greedy decoding picks the highest-scoring token at each step; sampling selects tokens probabilistically. Temperature changes the sampling distribution.
-5. **Limits:** Fluent generated text does not guarantee factual accuracy. This model is pretrained; this script does not train it.
+- Inspect token pieces and numerical IDs.
+- Convert next-token logits into probabilities using softmax.
+- Compare greedy decoding and probabilistic sampling.
+- Understand how temperature affects sampling.
 
-Transformers use attention to process relationships among tokens in context. This script lets you observe tokenization and generation, **not** inspect attention weights or prove how the model reasons.
+## Architecture
 
-## Prerequisites
+```mermaid
+flowchart TD
+A[Prompt] --> B[Tokenizer and token IDs]
+    B --> C[Pretrained causal language model]
+    C --> D[Next-token logits]
+    D --> E[Softmax probabilities]
+    E --> F[Greedy or sampled token]
+    F --> G[Append token to sequence]
+    G --> C
+    G --> H[Decode generated text]
+```
+
+The model runs on CPU in evaluation mode. This lesson performs inference, not training or attention-weight inspection.
+
+## Setup
 
 - Python **3.10–3.12**, 64-bit, and VS Code with the Python extension.
 - Internet access **on the first run** to download the public model/tokenizer files (several hundred MB in total, depending on the downloaded files); later runs reuse the local Hugging Face cache.
 - Sufficient free disk space and RAM for Python, PyTorch, and the model. CPU execution is intentional, so the first load and generation may take some time.
 
-> The pinned versions are for reproducing this lesson. Installation depends on your OS and Python version. We will validate the actual output on your laptop before writing the video script.
+The pinned versions are intended to reproduce this lesson. Installation depends on your OS and Python version.
 
 ## Setup in VS Code
 
@@ -62,18 +68,46 @@ If `python3` points to an unsupported version, use an installed Python 3.10–3.
 
 Use **Ctrl+Shift+P** (or **Cmd+Shift+P** on macOS) → **Python: Select Interpreter** → choose the Python executable inside `.venv`. Run the script from the integrated terminal. Avoid installing dependencies globally.
 
-## Expected *sections* of output
 
-The exact generated text must come from your run; we have **not** invented or prefilled results.
+## Recorded experiment
 
-1. **TOKENIZATION:** Token IDs and readable token pieces for the prompt.
-2. **NEXT-TOKEN CANDIDATES:** Five next-token candidates and their probabilities, calculated before generation.
-3. **GREEDY GENERATION:** A deterministic continuation for the given model and prompt.
-4. **SAMPLED GENERATION:** A continuation using `seed=42` and `temperature=0.8` by default.
+Default prompt: `The future of artificial intelligence is`
 
-A fixed seed makes sampling repeatable in the same supported CPU environment and software configuration, but outputs can differ across library versions or platforms. Generation may be grammatically awkward or factually wrong; that is part of the lesson.
+### Tokenization
 
-## Run a second experiment
+The recorded tokenizer returned six token IDs: `504, 1774, 282, 6416, 5290, 314`. Token boundaries depend on the tokenizer.
+
+### Next-token probabilities
+
+| Candidate (leading space omitted) | Probability |
+| --- | ---: |
+| a | 5.68% |
+| not | 4.39% |
+| uncertain | 3.55% |
+| still | 3.33% |
+| to | 3.08% |
+
+These are the five highest-ranked candidates, not the entire probability distribution.
+
+### Decoding comparison
+
+| Method | Recorded continuation excerpt |
+| --- | --- |
+| Greedy | The future of artificial intelligence is a question that is still being debated. |
+| Sampling (seed 42, temperature 0.8) | The future of artificial intelligence is a matter of great interest. By 2030, 70 percent of jobs will require AI skills, |
+
+The jobs claim is generated text, not a verified statistic. Exact outputs can vary with model revisions, platforms and library versions.
+
+## Project files
+
+| File | Purpose |
+| --- | --- |
+| [explore_language_model.py](explore_language_model.py) | Loads the model, inspects tokens and probabilities, and compares decoding methods. |
+| [requirements.txt](requirements.txt) | Pinned dependencies. |
+| [exercises.md](exercises.md) | Reproducible experiments. |
+| [.gitignore](.gitignore) | Excludes local environment and cache artifacts. |
+
+## Run your own experiment
 
 Windows:
 
@@ -98,10 +132,15 @@ Other supported flags: `--max-new-tokens 40`, `--seed 123`, `--temperature 0.5`.
 - **Unexpected text:** Generated text can be repetitive, incomplete, or inaccurate. Preserve it as actual evidence rather than editing the output for the tutorial.
 - **Unsupported environment:** The standard installation may not work on every processor/OS combination. Report your OS, Python version, and complete error before changing dependencies.
 
-## Reproducibility and safety
 
-The model identifier and Python package versions are specified, but the model repository's default revision can change. For strict long-term reproducibility, record the downloaded model revision and installed package versions alongside your terminal output; a commit-pinned model revision can be added after verification. The script uses CPU only and downloads model files through Hugging Face Transformers. Token pieces use model-specific conventions; do not assume a particular visible space marker or one-token-per-word mapping.
+## Next steps
 
-Do not treat model output as verified facts or instructions. Do not use this small demo model for production advice or high-stakes decisions.
+Complete the [exercises](exercises.md). Record the model revision and package versions if you need strict reproducibility. The compact model is intended to illustrate generation mechanics rather than serve as a production assistant.
 
-Complete [the exercises](exercises.md) after you have captured the first run.
+## Continue learning
+
+Previous: [Week 2](../week-02-how-models-learn/README.md).
+
+Next: [Week 4](../week-04-prompt-engineering/README.md).
+
+[Course website](https://ai-from-scratch-for-beginners.vercel.app/)

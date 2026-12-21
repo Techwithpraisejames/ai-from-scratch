@@ -50,6 +50,18 @@ Build a semantic document search engine and search photographs using natural-lan
 - **Watch the lesson:** [Embeddings and Semantic Search Explained with Python](https://youtu.be/oI4llQrDuqk)
 - **Explore the materials:** [Lesson code, dataset, and exercises](week-06-embeddings-semantic-search/README.md)
 
+### Retrieval-Augmented Generation (RAG)
+
+Build a document-grounded company knowledge assistant with Python, NumPy, the OpenAI API and Streamlit.
+
+- **Explore the materials:** [Lesson notes, source code, knowledge base, and exercises](week-07-rag/README.md)
+
+### Build Your First AI Agent
+
+Build a sample expense-tracking assistant that selects and executes Python tools using the OpenAI Responses API, then examine its tool calls in Streamlit.
+
+- **Explore the materials:** [Lesson notes, source code, sample ledger, and exercises](week-08-ai-agents/README.md)
+
 ## How to use this repository
 
 1. Open a lesson folder and read its README for the concepts and prerequisites.

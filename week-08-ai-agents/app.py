@@ -10,8 +10,8 @@ from agent import run_agent
 load_dotenv()
 st.set_page_config(page_title="Expense Agent", page_icon="💳")
 st.title("Expense Agent")
-st.caption("Ask about the fictional October–December 2026 ledger. All amounts are in NGN.")
-st.caption("December records run through December 21. Each question is handled independently.")
+st.caption("Review your expenses, compare spending and check your budget. All amounts are in NGN.")
+st.caption("Available records: October 1–December 21, 2026. Each question is handled independently.")
 
 if "messages" not in st.session_state:
     st.session_state.messages = []

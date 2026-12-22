@@ -85,8 +85,9 @@ class AppTests(unittest.TestCase):
             SimpleNamespace(output=[tool_call], output_text=""),
             SimpleNamespace(output=[], output_text="Lunch recorded."),
         ])))
-        with patch.dict("os.environ", {"OPENAI_API_KEY": "test", "MISTRAL_API_KEY": "test"}), \
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "test"}), \
              patch("openai.OpenAI", return_value=client), \
+             patch("voice.voice_ready", return_value=True), \
              patch("voice.transcribe_audio", return_value="I spent $10 on lunch.") as transcribe:
             app = AppTest.from_file(APP, default_timeout=15).run()
             app.selectbox[1].select("2026-12").run()

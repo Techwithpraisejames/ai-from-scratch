@@ -5,3 +5,6 @@ __pycache__/
 .streamlit/secrets.toml
 data/*.sqlite3
 data/*.sqlite3-*
+
+# Downloaded model weights and metadata
+models/

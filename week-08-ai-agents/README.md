@@ -2,7 +2,7 @@
 
 **AI From Scratch | Week 8**
 
-Build a conversational expense tracker that records expenses, manages monthly budgets and answers spending questions. An LLM selects Python tools, SQLite stores records, and Streamlit provides an assistant, a spending overview and a transaction history. An optional Mistral Voxtral 3.1 transcription feature lets you speak a request and review the transcript before submitting it.
+Build a conversational expense tracker that records expenses, manages monthly budgets and answers spending questions. An LLM selects Python tools, SQLite stores records, and Streamlit provides an assistant, a spending overview and a transaction history. An optional VoxNexus speech recognition feature lets you speak a request, transcribe it locally and review the transcript before submitting it.
 
 [Course website](https://ai-from-scratch-for-beginners.vercel.app/) | [Week 7: Retrieval-Augmented Generation](../week-07-rag/README.md)
 
@@ -20,7 +20,7 @@ Build a conversational expense tracker that records expenses, manages monthly bu
 ```mermaid
 flowchart TD
     Q[Typed message] --> M[LLM]
-    V[Microphone] --> X[Voxtral transcription]
+    V[Microphone] --> X[VoxNexus local ASR]
     X --> Y[Review transcript]
     Y --> M
     M --> C{Tool requested?}
@@ -61,7 +61,7 @@ The report-month selector controls dashboard metrics; natural-language relative 
 
 The USD sample values are independently constructed demo prices, not converted NGN values. The application uses new `demo-usd.sqlite3` and `personal-usd.sqlite3` files. If you used an earlier NGN version, your old databases are preserved and are not silently relabeled or imported.
 
-The sample data is fictional and intended for learning. SQLite stays local, but chat messages and relevant tool results go to the OpenAI API. Optional voice recordings go to Mistral for transcription. Avoid using sensitive personal information or financial credentials in the demo. This is a single-user local application.
+The sample data is fictional and intended for learning. SQLite stays local, but chat messages and relevant tool results go to the OpenAI API. Optional voice recordings are transcribed locally by VoxNexus. Only the reviewed text, not the recording, is passed to the agent. Avoid using sensitive personal information or financial credentials in the demo. This is a single-user local application.
 
 ## Setup
 
@@ -94,13 +94,9 @@ Copy `.env.example` to `.env` and add your credentials:
 ```dotenv
 OPENAI_API_KEY=your_openai_api_key
 OPENAI_MODEL=gpt-6.2-sol
-
-# Optional voice input
-MISTRAL_API_KEY=
-MISTRAL_TRANSCRIBE_MODEL=voxtral-mini-transcribe-3-1
 ```
 
-Use a model available to your account that supports Responses API function calling. The API providers may charge for requests. Keep API keys and generated database files out of version control. SQLite is part of Python's standard library.
+Use a model available to your account that supports Responses API function calling. OpenAI may charge for requests. Keep API keys and generated database files out of version control. SQLite is part of Python's standard library.
 
 ## Run the app
 
@@ -110,11 +106,26 @@ python -m streamlit run app.py
 
 Select **Demo**, choose **December 2026**, and start in the **Assistant** view. Expand **Tool calls** below an answer to inspect arguments and results. Switch to Overview or Transactions to see the same database from a different view.
 
-### Optional voice input with Voxtral 3.1
+### Optional local voice input with VoxNexus
 
-Get a Mistral API key using the [transcription quickstart](https://docs.mistral.ai/studio/audio/speech-to-text/quickstarts/transcribe-a-file) and put it in `.env`. Restart Streamlit. In Assistant, expand **Use your voice**, record a short message, click **Transcribe**, review or edit the transcription, then click **Send message**.
+Text chat works without the voice dependencies. To enable voice input:
 
-`voice.py` calls the [Mistral file transcription endpoint](https://docs.mistral.ai/api/endpoint/audio/transcriptions) with the recorded WAV file. The default `voxtral-mini-transcribe-3-1` model is part of the [Voxtral 3.1 release](https://docs.mistral.ai/resources/release-notes/2026-12-21-voxtral-3-1-audio-family). The reviewed text uses the existing agent loop; no financial write occurs merely from recording or transcribing audio. This is a record-transcribe-review workflow rather than live speech-to-speech streaming. Text chat works without a Mistral key.
+1. Open the [VoxNexus-ASR-en-24M-v1 model page](https://huggingface.co/voxnexusai/VoxNexus-ASR-en-24M-v1) and request access after reviewing the model's terms. You need a Hugging Face account and read token for the initial download.
+2. Install the optional runtime and download the model:
+
+```bash
+python -m pip install -r requirements-voice.txt
+hf auth login
+python download_voice_model.py
+```
+
+Paste your Hugging Face token at the login prompt, not into your source code. The download script retrieves the publisher's full-context INT8 ONNX files (about 30 MiB) and checks their SHA-256 hashes. The files live under `models/voxnexus/offline-int8/`, which Git ignores. No Mistral key is necessary.
+
+3. Restart Streamlit. Expand **Use your voice** in Assistant, record a short English message (up to 60 seconds), click **Transcribe**, review or edit the transcription, then click **Send message**.
+
+`voice.py` reads the 16 kHz mono WAV recording, normalizes its samples and runs `sherpa_onnx.OfflineRecognizer` on the CPU. The recognizer is cached so it does not reload for every message. It uses the full-context quantized export, which is suitable for completed recordings. No audio is sent to a cloud transcription service, and no financial write occurs merely from recording or transcribing audio. The reviewed text goes through the same OpenAI agent loop as typed messages. This is a record-transcribe-review flow rather than live speech-to-speech streaming.
+
+**Powered by VoxNexus.** The model is distributed under the [VoxNexus ASR Community License 1.0](https://huggingface.co/voxnexusai/VoxNexus-ASR-en-24M-v1#license). Review the terms; the publisher requires registration before commercial use and attribution. The inference runtime has its own license.
 
 The command-line version remains available:
 
@@ -130,7 +141,9 @@ python agent.py --personal "I spent 12 dollars on lunch today."
 | `expense_tools.py` | SQLite initialization, amount and date validation, and the five tools. |
 | `agent.py` | Tool schemas, validation, dispatch, context and the agent loop. |
 | `app.py` | Streamlit interface, summary, navigation, chat and voice review. |
-| `voice.py` | Optional Mistral transcription request. |
+| `voice.py` | Local VoxNexus audio decoding and transcription. |
+| `download_voice_model.py` | Download the official weights and verify checksums. |
+| `requirements-voice.txt` | Optional local inference and model download dependencies. |
 | `.streamlit/config.toml` | Application theme. |
 | `data/transactions.csv` | Initial USD demo transactions. |
 | `data/budgets.csv` | Initial USD demo budgets. |
@@ -145,7 +158,7 @@ python agent.py --personal "I spent 12 dollars on lunch today."
 python -m unittest discover -s tests -v
 ```
 
-The recorded development run passed 21 tests. Tests cover exact totals, batch writes, persistent state, workspace isolation, duplicate tools, argument validation, the agent loop, navigation, dashboard refresh, speech transcription request handling and transcript review before submitting a write. Model and transcription API responses are mocked; live API tests are still required.
+The recorded development run passed 25 tests. Tests cover exact totals, batch writes, persistent state, workspace isolation, duplicate tools, argument validation, the agent loop, navigation, dashboard refresh, WAV validation, offline recognizer configuration, model checksum verification and transcript review before submitting a write. OpenAI responses and VoxNexus decoding are mocked; real model and microphone tests are still required after downloading the gated weights.
 
 ### Try it yourself
 

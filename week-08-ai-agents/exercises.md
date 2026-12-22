@@ -5,5 +5,5 @@
 3. Restart the application. Verify that your expenses and budgets remain saved, then clear only the chat and check the transaction history again.
 4. Ask about a category with no configured budget. The agent should distinguish an unset budget from a zero balance.
 5. Ask to record an invalid amount, such as a negative expense. Verify that the database count is unchanged.
-6. Optionally configure Voxtral, speak an expense into the microphone, correct any transcript errors, send it and inspect the same agent tool trace.
+6. Optionally configure VoxNexus, speak an expense into the microphone, correct any transcript errors, send it and inspect the same agent tool trace.
 7. Extend the agent with a read-only tool for the largest expense in a month. Add its schema, implement the function and test it.

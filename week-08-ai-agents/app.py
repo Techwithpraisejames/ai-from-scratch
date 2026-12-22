@@ -9,7 +9,7 @@ from openai import OpenAI
 
 from agent import run_agent
 from expense_tools import DATA, CATEGORIES, ExpenseStore
-from voice import DEFAULT_VOICE_MODEL, transcribe_audio
+from voice import transcribe_audio, voice_ready
 
 load_dotenv()
 st.set_page_config(page_title="Expense Agent", page_icon="💳", layout="wide",
@@ -161,24 +161,24 @@ else:
 
     # A recorded clip is never sent directly to the agent: review the transcript first.
     with st.expander("Use your voice", icon=":material/mic:"):
-        if not os.getenv("MISTRAL_API_KEY"):
-            st.caption("Add MISTRAL_API_KEY to .env to enable microphone transcription.")
+        st.caption("Powered by VoxNexus · Local English speech recognition")
+        if not voice_ready():
+            st.caption("Install the optional voice requirements and download the VoxNexus model. See the README.")
         else:
             version = st.session_state[voice_key]
             transcript_key = f"transcript_{workspace}_{version}"
             recording = st.audio_input(
-                "Record a message", key=f"audio_{workspace}_{version}",
+                "Record a message", sample_rate=16000, key=f"audio_{workspace}_{version}",
                 on_change=lambda: st.session_state.pop(transcript_key, None),
             )
             if recording and st.button("Transcribe", key=f"transcribe_{workspace}_{version}"):
                 try:
                     with st.spinner("Transcribing your recording..."):
-                        st.session_state[transcript_key] = transcribe_audio(
-                            recording.getvalue(), os.environ["MISTRAL_API_KEY"],
-                            os.getenv("MISTRAL_TRANSCRIBE_MODEL", DEFAULT_VOICE_MODEL),
-                        )
+                        st.session_state[transcript_key] = transcribe_audio(recording.getvalue())
+                except ValueError as error:
+                    st.error(str(error))
                 except Exception:
-                    st.error("Couldn't transcribe the recording. Check your Mistral key and try again.")
+                    st.error("Couldn't transcribe the recording. Check the local model setup and try again.")
             if transcript_key in st.session_state:
                 spoken = st.text_area("Review your message", key=transcript_key,
                                       help="Check the amounts and edit the text before sending.")

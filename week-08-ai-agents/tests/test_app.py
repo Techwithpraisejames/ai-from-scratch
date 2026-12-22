@@ -59,7 +59,7 @@ class AppTests(unittest.TestCase):
             self.assertEqual(app.metric[1].value, "20")
             self.assertEqual(client.responses.create.call_count, 2)
             self.assertTrue(any("Recorded both expenses" in item.value for item in app.markdown))
-            app.button[0].click().run()
+            next(button for button in app.button if button.label == "Clear chat").click().run()
             self.assertEqual(app.metric[0].value, "$1,986.00")
             self.assertFalse(any("Recorded both expenses" in item.value for item in app.markdown))
 
@@ -132,6 +132,32 @@ class AppTests(unittest.TestCase):
             self.assertEqual(transcribe.call_count, 2)
             self.assertEqual(app.text_area[0].value, "Recovered")
             self.assertEqual(len(app.exception), 0)
+
+    def test_empty_chat_has_clear_composer_and_no_output_area(self):
+        app = AppTest.from_file(APP, default_timeout=15).run()
+        self.assertEqual(len(app.exception), 0)
+        self.assertEqual(len(app.chat_input), 1)
+        self.assertTrue(any(item.value == "What did you spend today?" for item in app.subheader))
+        self.assertFalse(any(item.value == "Latest response" for item in app.subheader))
+        self.assertFalse(any(button.label == "Clear chat" for button in app.button))
+        self.assertFalse(any(item.label.startswith("View tool calls") for item in app.expander))
+
+    def test_latest_exchange_and_optional_history(self):
+        client = SimpleNamespace(responses=SimpleNamespace(create=Mock(side_effect=[
+            SimpleNamespace(output=[], output_text="First answer."),
+            SimpleNamespace(output=[], output_text="Second answer."),
+        ])))
+        with patch.dict("os.environ", {"OPENAI_API_KEY": "test"}), \
+             patch("openai.OpenAI", return_value=client):
+            app = AppTest.from_file(APP, default_timeout=15).run()
+            app.chat_input[0].set_value("First question.").run()
+            app.chat_input[0].set_value("Second question.").run()
+            self.assertEqual(len(app.exception), 0)
+            self.assertTrue(any("Second answer." in item.value for item in app.markdown))
+            self.assertFalse(any("First answer." in item.value for item in app.markdown))
+            app.toggle[0].set_value(True).run()
+            self.assertTrue(any("First answer." in item.value for item in app.markdown))
+            self.assertEqual(client.responses.create.call_count, 2)
 
 
 if __name__ == "__main__":

@@ -13,13 +13,13 @@ from expense_tools import DATA, CATEGORIES, ExpenseStore
 from voice import transcribe_audio, voice_ready
 
 load_dotenv()
-st.set_page_config(page_title="Expense Agent", page_icon="💳", layout="wide",
+st.set_page_config(page_title="Expense Tracker", page_icon="💳", layout="wide",
                    initial_sidebar_state="collapsed")
 
 # Limit cosmetic overrides to the page framing; native widgets remain accessible.
 st.markdown("""
 <style>
-.block-container { max-width: 1120px; padding-top: 2.5rem; padding-bottom: 2rem; }
+.block-container { max-width: 1040px; padding-top: 2rem; padding-bottom: 2rem; }
 [data-testid="stMetric"] { background: #FFFFFF; border: 1px solid #E5E1E5;
   border-radius: 12px; padding: 0.85rem 1rem; }
 [data-testid="stMetricValue"] { font-size: clamp(1.5rem, 3vw, 2rem); }
@@ -30,7 +30,7 @@ h2, h3 { letter-spacing: -0.025em; }
 
 header, controls = st.columns([3, 1], vertical_alignment="center")
 with header:
-    st.title("Expense Agent")
+    st.title("Expense Tracker")
 with controls:
     workspace = st.selectbox("Workspace", ["Demo", "My expenses"])
 
@@ -47,9 +47,9 @@ messages = st.session_state[history_key]
 
 nav, period = st.columns([3, 1], vertical_alignment="center")
 with nav:
-    page = st.segmented_control("View", ["Assistant", "Overview", "Transactions"],
-                               default="Assistant", selection_mode="single",
-                               label_visibility="collapsed", key="navigation") or "Assistant"
+    page = st.segmented_control("View", ["Chat", "Overview", "Transactions"],
+                               default="Chat", selection_mode="single",
+                               label_visibility="collapsed", key="navigation") or "Chat"
 current_month = date.today().strftime("%Y-%m")
 months = sorted(set(store.available_months() + [current_month]), reverse=True)
 with period:
@@ -72,15 +72,24 @@ over.metric("Over-budget categories", sum(Decimal(row["remaining_usd"]) < 0 for 
 
 
 def show_trace(trace):
-    with st.expander(f"Tool calls ({len(trace)})"):
-        if not trace:
-            st.caption("No tools were called.")
+    if not trace:
+        return
+    with st.expander(f"View tool calls ({len(trace)})"):
         for step, event in enumerate(trace, 1):
             st.markdown(f"**{step}. `{event['tool']}`**")
             if event.get("reused"):
                 st.caption("Result reused; no duplicate write.")
             st.code(event["arguments"], language="json")
             st.json(event["result"])
+
+
+def show_message(message):
+    """Render a conversation turn and keep implementation details optional."""
+    avatar = ":material/receipt_long:" if message["role"] == "assistant" else None
+    with st.chat_message(message["role"], avatar=avatar):
+        st.markdown(message["content"])
+        if message["role"] == "assistant":
+            show_trace(message.get("trace", []))
 
 
 def submit_message(question):
@@ -142,23 +151,15 @@ elif page == "Transactions":
         st.info("No matching transactions.")
 
 else:
-    heading, clear = st.columns([3, 1], vertical_alignment="center")
-    with heading:
-        st.subheader("Ask your agent")
-    with clear:
-        if st.button("Clear chat", key="clear_chat", width="stretch"):
-            messages.clear()
-            st.rerun()
-
-    with st.container(height=300, border=True):
+    st.subheader("What did you spend today?")
+    # Nest the input so Streamlit renders it right below the heading, not
+    # in a pinned footer or an empty conversation panel.
+    with st.container():
+        if question := st.chat_input("Type an expense or ask about your spending...",
+                                     key=f"message_{workspace}"):
+            submit_message(question)
         if not messages:
-            st.markdown("**What would you like to do?**")
-            st.caption('Try “I spent $12 on lunch today” or “How much have I spent this month?”')
-        for message in messages:
-            with st.chat_message(message["role"]):
-                st.markdown(message["content"])
-                if message["role"] == "assistant":
-                    show_trace(message["trace"])
+            st.caption('Try: “I spent $12 on lunch today.”')
 
     # A recorded clip is never sent directly to the agent: review the transcript first.
     with st.expander("Use your voice", icon=":material/mic:"):
@@ -208,5 +209,21 @@ else:
                     st.session_state[voice_key] += 1
                     submit_message(spoken)
 
-    if question := st.chat_input("Ask about your spending or log an expense..."):
-        submit_message(question)
+    # The first visit needs no large, empty output area. Show the latest
+    # exchange after submission and keep earlier turns available on demand.
+    if messages:
+        st.divider()
+        heading, clear = st.columns([3, 1], vertical_alignment="center")
+        with heading:
+            st.subheader("Latest response")
+        with clear:
+            if st.button("Clear chat", key="clear_chat", width="stretch"):
+                messages.clear()
+                st.rerun()
+        for message in messages[-2:]:
+            show_message(message)
+
+        if len(messages) > 2 and st.toggle("Show earlier messages",
+                                           key=f"show_history_{workspace}"):
+            for message in messages[:-2]:
+                show_message(message)

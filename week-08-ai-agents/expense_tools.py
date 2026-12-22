@@ -55,6 +55,19 @@ def validated_expense(expense):
     return day, expense["category"], description.strip(), amount_to_cents(expense["amount_usd"])
 
 
+def validated_income(entry):
+    if not isinstance(entry, dict) or set(entry) != {"date", "source", "amount_usd"}:
+        raise ValueError("Each income entry needs a date, source and amount.")
+    day = entry["date"]
+    source = entry["source"]
+    if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise ValueError("Use YYYY-MM-DD for the income date.")
+    date.fromisoformat(day)
+    if not isinstance(source, str) or not 1 <= len(source.strip()) <= 200:
+        raise ValueError("Provide an income source of 1 to 200 characters.")
+    return day, source.strip(), amount_to_cents(entry["amount_usd"])
+
+
 class ExpenseStore:
     """One local ledger. SQL statements always use bound parameters."""
 
@@ -80,11 +93,25 @@ class ExpenseStore:
                     PRIMARY KEY (month, category)
                 )
             """)
-            # Initialize only once, so reopening never duplicates demo rows.
-            if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS income (
+                    id INTEGER PRIMARY KEY,
+                    date TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0)
+                )
+            """)
+            # Migrate existing databases without replacing any saved records.
+            version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version == 0:
                 if seed_demo:
                     self.seed_demo(db)
-                db.execute("PRAGMA user_version = 1")
+            if version < 2:
+                if seed_demo:
+                    with (DATA / "income.csv").open(encoding="utf-8", newline="") as file:
+                        rows = [validated_income(row) for row in csv.DictReader(file)]
+                    db.executemany("INSERT INTO income (date, source, amount_cents) VALUES (?, ?, ?)", rows)
+                db.execute("PRAGMA user_version = 2")
 
     @contextmanager
     def connect(self):
@@ -126,6 +153,53 @@ class ExpenseStore:
                 saved.append({"id": cursor.lastrowid, "date": day, "category": category,
                               "description": description, "amount_usd": dollars(amount)})
         return {"recorded": saved, "total_usd": dollars(sum(row[3] for row in rows))}
+
+    def record_income(self, entries):
+        """Save all explicitly reported income entries as a validated batch."""
+        if not isinstance(entries, list) or not 1 <= len(entries) <= 20:
+            raise ValueError("Record between 1 and 20 income entries at a time.")
+        rows = [validated_income(entry) for entry in entries]
+        saved = []
+        with self.connect() as db:
+            for day, source, amount in rows:
+                cursor = db.execute(
+                    "INSERT INTO income (date, source, amount_cents) VALUES (?, ?, ?)",
+                    (day, source, amount),
+                )
+                saved.append({"id": cursor.lastrowid, "date": day, "source": source,
+                              "amount_usd": dollars(amount)})
+        return {"recorded": saved, "total_usd": dollars(sum(row[2] for row in rows))}
+
+    def get_income(self, month):
+        """Return the income entries and their total for a calendar month."""
+        validate_month(month)
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT * FROM income WHERE substr(date, 1, 7) = ? ORDER BY date DESC, id DESC",
+                (month,),
+            ).fetchall()
+        return {"month": month, "total_usd": dollars(sum(row["amount_cents"] for row in rows)),
+                "transaction_count": len(rows), "entries": [
+                    {"id": row["id"], "date": row["date"], "source": row["source"],
+                     "amount_usd": dollars(row["amount_cents"])} for row in rows
+                ]}
+
+    def get_cash_flow(self, month):
+        """Calculate monthly recorded income, spending and net cash flow."""
+        validate_month(month)
+        with self.connect() as db:
+            row = db.execute("""
+                SELECT
+                    (SELECT COALESCE(SUM(amount_cents), 0) FROM income WHERE substr(date, 1, 7) = ?) AS income,
+                    (SELECT COALESCE(SUM(amount_cents), 0) FROM expenses WHERE substr(date, 1, 7) = ?) AS expenses,
+                    (SELECT COUNT(*) FROM income WHERE substr(date, 1, 7) = ?) AS income_count,
+                    (SELECT COUNT(*) FROM expenses WHERE substr(date, 1, 7) = ?) AS expense_count
+            """, (month, month, month, month)).fetchone()
+        received, spent = row["income"], row["expenses"]
+        return {"month": month, "income_usd": dollars(received), "expenses_usd": dollars(spent),
+                "net_cash_flow_usd": dollars(received - spent),
+                "income_count": row["income_count"], "expense_count": row["expense_count"],
+                "percent_income_spent": (f"{Decimal(spent) * 100 / received:.2f}" if received else None)}
 
     def get_transactions(self, month, category):
         validate_month(month)
@@ -208,6 +282,7 @@ class ExpenseStore:
         with self.connect() as db:
             rows = db.execute("""
                 SELECT substr(date, 1, 7) AS month FROM expenses
+                UNION SELECT substr(date, 1, 7) FROM income
                 UNION SELECT month FROM budgets ORDER BY month DESC
             """).fetchall()
         return [row["month"] for row in rows]

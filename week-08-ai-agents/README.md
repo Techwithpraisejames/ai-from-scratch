@@ -2,7 +2,7 @@
 
 **AI From Scratch | Week 8**
 
-Build a conversational expense tracker that records expenses, manages monthly budgets and answers spending questions. An LLM selects Python tools, SQLite stores records, and Streamlit provides an assistant, a spending overview and a transaction history. An optional VoxNexus speech recognition feature lets you speak a request, transcribe it locally and review the transcript before submitting it.
+Build a conversational expense tracker that records income and expenses, manages monthly budgets and answers questions about spending and cash flow. An LLM selects Python tools, SQLite stores records, and Streamlit provides an assistant, a spending overview and a transaction history. An optional VoxNexus speech recognition feature lets you speak a request, transcribe it locally and review the transcript before submitting it.
 
 [Course website](https://ai-from-scratch-for-beginners.vercel.app/) | [Week 7: Retrieval-Augmented Generation](../week-07-rag/README.md)
 
@@ -40,6 +40,9 @@ The OpenAI Responses API receives the user's message, recent conversation and re
 | Tool | Responsibility |
 | --- | --- |
 | `record_expenses` | Save reported expenses as one database transaction. |
+| `record_income` | Save reported income, including salary or freelance payments. |
+| `get_income` | List and total income received in a month. |
+| `get_cash_flow` | Calculate monthly income, expenses, net cash flow and percentage of income spent. |
 | `get_transactions` | List expenses by month and optional category. |
 | `get_spending_summary` | Calculate totals, counts and category breakdowns. |
 | `set_budget` | Create or update a category budget for one month. |
@@ -49,15 +52,15 @@ Amounts are stored as integer cents and returned as exact decimal strings in US 
 
 ## Workspaces and interface
 
-**Demo** starts with 54 sample expenses from October 1 through December 21, 2026, and sample budgets. **My expenses** starts empty. Each workspace has a separate local SQLite file; the CSV files only seed the Demo workspace once. Clearing the chat preserves the database.
+**Demo** starts with 54 sample expenses from October 1 through December 21, 2026, three monthly salary entries of $3,200 each and sample budgets. **My finances** starts empty. Each workspace has a separate local SQLite file; the CSV files only seed the Demo workspace once. Starting a new chat preserves the database. Existing USD databases gain the income table automatically; previously recorded expenses and budgets are preserved.
 
 The interface has three views:
 
-- **Chat:** a friendly inline composer, optional voice input, a compact monthly summary, and the latest response. Earlier messages remain available on demand.
-- **Overview:** category spending and monthly budget balances.
-- **Transactions:** filterable transaction history.
+- **Chat:** a continuous conversation, a composer at the bottom, optional voice input and expandable tool traces.
+- **Overview:** income, expenses, net cash flow, share of income spent, category spending and monthly budget balances.
+- **Transactions:** filterable history of income and expenses.
 
-The report-month selector controls dashboard metrics; natural-language relative dates such as "today" and "this month" use the machine's current date.
+The sidebar month selector controls the reports; natural-language relative dates such as "today" and "this month" use the machine's current date.
 
 The USD sample values are independently constructed demo prices, not converted NGN values. The application uses new `demo-usd.sqlite3` and `personal-usd.sqlite3` files. If you used an earlier NGN version, your old databases are preserved and are not silently relabeled or imported.
 
@@ -104,7 +107,7 @@ Use a model available to your account that supports Responses API function calli
 python -m streamlit run app.py
 ```
 
-Select **Demo**, choose **December 2026**, and start in the **Chat** view. Expand **View tool calls** below an answer to inspect arguments and results. Switch to Overview or Transactions to see the same database from a different view.
+Select **Demo** and start in **Chat**. Choose **December 2026** in the sidebar when viewing Overview or Transactions. Expand **View tool calls** below an answer to inspect arguments and results. Switch to Overview or Transactions to see the same database from a different view.
 
 ### Optional local voice input with VoxNexus
 
@@ -138,7 +141,7 @@ python agent.py --personal "I spent 12 dollars on lunch today."
 
 | File | Purpose |
 | --- | --- |
-| `expense_tools.py` | SQLite initialization, amount and date validation, and the five tools. |
+| `expense_tools.py` | SQLite initialization, amount and date validation, and the eight tools. |
 | `agent.py` | Tool schemas, validation, dispatch, context and the agent loop. |
 | `app.py` | Streamlit interface, summary, navigation, chat and voice review. |
 | `voice.py` | Local VoxNexus audio decoding and transcription. |
@@ -146,6 +149,7 @@ python agent.py --personal "I spent 12 dollars on lunch today."
 | `requirements-voice.txt` | Optional local inference and model download dependencies. |
 | `.streamlit/config.toml` | Application theme. |
 | `data/transactions.csv` | Initial USD demo transactions. |
+| `data/income.csv` | Initial USD demo income. |
 | `data/budgets.csv` | Initial USD demo budgets. |
 | `data/demo-usd.sqlite3` | Generated demo database, ignored by Git. |
 | `data/personal-usd.sqlite3` | Generated personal database, ignored by Git. |
@@ -158,11 +162,11 @@ python agent.py --personal "I spent 12 dollars on lunch today."
 python -m unittest discover -s tests -v
 ```
 
-The recorded development run passed 29 tests. Tests cover exact totals, batch writes, persistent state, workspace isolation, duplicate tools, argument validation, the agent loop, navigation, empty-state composer, conversation history, dashboard refresh, WAV validation, offline recognizer configuration, model checksum verification, automatic transcription when a recording completes, retry handling, and transcript review before submitting a write. OpenAI responses and VoxNexus decoding are mocked; real model and microphone tests are still required after downloading the gated weights.
+Tests cover income and expense writes, exact cash-flow totals, safe database migration, batch writes, persistent state, workspace isolation, duplicate tools, argument validation, the agent loop, navigation, empty-state composer, conversation history, dashboard refresh, WAV validation, offline recognizer configuration, model checksum verification, automatic transcription when a recording completes, retry handling, and transcript review before submitting a write. OpenAI responses and VoxNexus decoding are mocked; real model and microphone tests are still required after downloading the gated weights.
 
 ### Try it yourself
 
-Start with a fresh USD Demo workspace and choose December 2026. The initial December total is $1,964 across 18 recorded expenses.
+Start with a fresh USD Demo workspace and choose December 2026. The initial December totals are $3,200 in income and $1,964 across 18 recorded expenses, leaving $1,236 in recorded net cash flow. Cash flow describes recorded money received less recorded money spent, rather than the balance of a bank account.
 
 | Natural request | Expected result |
 | --- | --- |
@@ -173,6 +177,8 @@ Start with a fresh USD Demo workspace and choose December 2026. The initial Dece
 | Did I spend anything on food in September? | No recorded September expenses. |
 
 The first two prompts assume the current month is December 2026. For a reproducible run on another date, say "on December 22, 2026" and "for December 2026" explicitly. Restart Streamlit and verify that the new records and budget persist. For voice verification, open a fresh Demo workspace, speak the first request, review the transcript, submit it and check the resulting amount and tool trace.
+
+To test income and expenses together, use **My finances** with no prior records. Say or type “I received $10,000 in salary on December 22, 2026, and spent $500 on food, $1,500 on a laptop and $300 on groceries that day.” The expected result is one income entry and three expense entries. Ask “How much of my income did I spend in December 2026?” and verify $10,000 in income, $2,300 in expenses, $7,700 in net cash flow and 23% spent. If your expenses were previously saved, enter only the income to avoid duplicates.
 
 To start the Demo workspace again from the original seed, stop Streamlit, back up `data/demo-usd.sqlite3` under a new filename and restart. Do not reset your personal database.
 

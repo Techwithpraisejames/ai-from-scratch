@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import unittest
 from datetime import date
 from pathlib import Path
@@ -13,6 +14,9 @@ LUNCH = {"date": "2026-12-22", "category": "food",
          "description": "Lunch", "amount_usd": "12.50"}
 RIDE = {"date": "2026-12-22", "category": "transport",
         "description": "Ride", "amount_usd": "10"}
+
+
+SALARY = {"date": "2026-12-22", "source": "Salary", "amount_usd": "10000"}
 
 
 def call(name, arguments, call_id="call_1"):
@@ -71,6 +75,52 @@ class LedgerTests(unittest.TestCase):
         summary = reopened.get_spending_summary("2026-12", None)
         self.assertEqual(summary["transaction_count"], 20)
         self.assertEqual(summary["total_usd"], "1986.50")
+
+    def test_income_and_cash_flow(self):
+        personal = ExpenseStore(Path(self.temp.name) / "personal-usd.sqlite3")
+        self.assertIsNone(personal.get_cash_flow("2026-12")["percent_income_spent"])
+        personal.record_expenses([
+            {**LUNCH, "amount_usd": "500"},
+            {**LUNCH, "category": "shopping", "description": "Laptop", "amount_usd": "1500"},
+            {**LUNCH, "amount_usd": "300"},
+        ])
+        self.assertEqual(personal.record_income([SALARY])["total_usd"], "10000.00")
+        self.assertEqual(personal.get_cash_flow("2026-12"), {
+            "month": "2026-12", "income_usd": "10000.00", "expenses_usd": "2300.00",
+            "net_cash_flow_usd": "7700.00", "income_count": 1, "expense_count": 3,
+            "percent_income_spent": "23.00",
+        })
+        self.assertEqual(personal.get_income("2026-12")["entries"][0]["source"], "Salary")
+        reopened = ExpenseStore(personal.path)
+        self.assertEqual(reopened.get_cash_flow("2026-12"), personal.get_cash_flow("2026-12"))
+
+    def test_income_validation_and_income_only_month(self):
+        personal = ExpenseStore(Path(self.temp.name) / "personal-usd.sqlite3")
+        with self.assertRaises(ValueError):
+            personal.record_income([SALARY, {**SALARY, "amount_usd": "-10"}])
+        self.assertEqual(personal.get_income("2026-12")["transaction_count"], 0)
+        personal.record_income([{**SALARY, "date": "2027-01-01"}])
+        self.assertIn("2027-01", personal.available_months())
+        self.assertEqual(personal.get_cash_flow("2027-01")["net_cash_flow_usd"], "10000.00")
+        self.assertEqual(personal.get_cash_flow("2027-01")["percent_income_spent"], "0.00")
+
+    def test_existing_database_migration(self):
+        personal = ExpenseStore(Path(self.temp.name) / "personal-usd.sqlite3")
+        personal.record_expenses([LUNCH])
+        personal.set_budget("2026-12", "food", "100")
+        for store, seed in ((personal, False), (self.store, True)):
+            before = store.get_spending_summary("2026-12", None)
+            budgets = store.get_budget_status("2026-12", None)
+            # Reproduce the v1 database shape before migration.
+            with sqlite3.connect(store.path) as db:
+                db.execute("DROP TABLE income")
+                db.execute("PRAGMA user_version = 1")
+            migrated = ExpenseStore(store.path, seed_demo=seed)
+            self.assertEqual(migrated.get_spending_summary("2026-12", None), before)
+            self.assertEqual(migrated.get_budget_status("2026-12", None), budgets)
+            self.assertEqual(migrated.get_income("2026-12")["total_usd"], "3200.00" if seed else "0.00")
+            self.assertEqual(ExpenseStore(store.path, seed_demo=seed).get_income("2026-12"),
+                             migrated.get_income("2026-12"))
 
     def test_transaction_filter(self):
         rows = self.store.get_transactions("2026-11", "food")["transactions"]
@@ -145,6 +195,30 @@ class AgentLoopTests(unittest.TestCase):
         self.assertEqual(second_request[-1]["call_id"], "call_1")
         self.assertEqual(json.loads(second_request[-1]["output"])["total_usd"], "22.50")
         self.assertIn("2026-12-22", client.responses.requests[0]["instructions"])
+
+    def test_mixed_income_expenses_and_cash_flow(self):
+        personal = ExpenseStore(Path(self.temp.name) / "personal-usd.sqlite3")
+        client = fake_client(
+            response(call("record_income", {"entries": [SALARY]})),
+            response(call("record_expenses", {"expenses": [LUNCH, RIDE]}, "call_2")),
+            response(call("get_cash_flow", {"month": "2026-12"}, "call_3")),
+            response(text="Recorded salary and both expenses."),
+        )
+        answer, trace = run_agent("I received $10,000 and spent $12.50 on lunch and $10 on a ride.",
+                                  client, "fake-model", personal, today=TODAY)
+        self.assertEqual([item["tool"] for item in trace], ["record_income", "record_expenses", "get_cash_flow"])
+        self.assertEqual(trace[-1]["result"]["net_cash_flow_usd"], "9977.50")
+        self.assertIn("both expenses", answer)
+
+    def test_duplicate_income_write(self):
+        client = fake_client(
+            response(call("record_income", {"entries": [SALARY]})),
+            response(call("record_income", {"entries": [SALARY]}, "call_2")),
+            response(text="Recorded salary."),
+        )
+        _, trace = run_agent("Record my salary.", client, "fake-model", self.store)
+        self.assertTrue(trace[1]["reused"])
+        self.assertEqual(self.store.get_income("2026-12")["total_usd"], "13200.00")
 
     def test_duplicate_write_reuses_result(self):
         client = fake_client(

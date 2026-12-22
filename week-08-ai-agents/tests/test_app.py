@@ -92,18 +92,46 @@ class AppTests(unittest.TestCase):
             app = AppTest.from_file(APP, default_timeout=15).run()
             app.selectbox[1].select("2026-12").run()
             app.audio_input[0].set_value(("recording.wav", b"RIFF test audio", "audio/wav")).run()
-            next(b for b in app.button if b.label == "Transcribe").click().run()
             self.assertEqual(len(app.exception), 0)
             transcribe.assert_called_once()
             client.responses.create.assert_not_called()
             self.assertEqual(app.metric[0].value, "$1,964.00")
             app.text_area[0].set_value("I spent $12 on lunch on December 22, 2026.").run()
+            transcribe.assert_called_once()
             next(b for b in app.button if b.label == "Send message").click().run()
             self.assertEqual(len(app.exception), 0)
             self.assertEqual(app.metric[0].value, "$1,976.00")
             self.assertEqual(client.responses.create.call_count, 2)
             self.assertTrue(any("Lunch recorded" in item.value for item in app.markdown))
             self.assertEqual(len(app.text_area), 0)
+
+    def test_new_recording_replaces_previous_transcript(self):
+        with patch("voice.voice_ready", return_value=True), \
+             patch("voice.transcribe_audio", side_effect=["First clip", "Second clip"]) as transcribe:
+            app = AppTest.from_file(APP, default_timeout=15).run()
+            app.audio_input[0].set_value(("first.wav", b"RIFF first", "audio/wav")).run()
+            self.assertEqual(app.text_area[0].value, "First clip")
+            app.audio_input[0].set_value(("second.wav", b"RIFF second", "audio/wav")).run()
+            self.assertEqual(len(app.exception), 0)
+            self.assertEqual(app.text_area[0].value, "Second clip")
+            self.assertEqual(transcribe.call_count, 2)
+            app.run()
+            self.assertEqual(transcribe.call_count, 2)
+
+    def test_transcription_failure_can_be_retried(self):
+        with patch("voice.voice_ready", return_value=True), \
+             patch("voice.transcribe_audio", side_effect=[ValueError("No speech detected."), "Recovered"]) as transcribe:
+            app = AppTest.from_file(APP, default_timeout=15).run()
+            app.audio_input[0].set_value(("retry.wav", b"RIFF retry", "audio/wav")).run()
+            self.assertEqual(len(app.exception), 0)
+            self.assertTrue(any("No speech detected" in error.value for error in app.error))
+            self.assertEqual(len(app.text_area), 0)
+            app.run()
+            transcribe.assert_called_once()
+            next(button for button in app.button if button.label == "Retry transcription").click().run()
+            self.assertEqual(transcribe.call_count, 2)
+            self.assertEqual(app.text_area[0].value, "Recovered")
+            self.assertEqual(len(app.exception), 0)
 
 
 if __name__ == "__main__":

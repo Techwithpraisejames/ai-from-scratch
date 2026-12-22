@@ -1,4 +1,5 @@
 """A compact expense dashboard, chat and optional voice input."""
+import hashlib
 import os
 from datetime import date
 from decimal import Decimal
@@ -167,18 +168,39 @@ else:
         else:
             version = st.session_state[voice_key]
             transcript_key = f"transcript_{workspace}_{version}"
+            processed_key = f"processed_audio_{workspace}_{version}"
+            error_key = f"voice_error_{workspace}_{version}"
             recording = st.audio_input(
                 "Record a message", sample_rate=16000, key=f"audio_{workspace}_{version}",
-                on_change=lambda: st.session_state.pop(transcript_key, None),
             )
-            if recording and st.button("Transcribe", key=f"transcribe_{workspace}_{version}"):
-                try:
-                    with st.spinner("Transcribing your recording..."):
-                        st.session_state[transcript_key] = transcribe_audio(recording.getvalue())
-                except ValueError as error:
-                    st.error(str(error))
-                except Exception:
-                    st.error("Couldn't transcribe the recording. Check the local model setup and try again.")
+            if recording is None:
+                # Clearing a clip also clears its draft and retry state.
+                for key in (transcript_key, processed_key, error_key):
+                    st.session_state.pop(key, None)
+            else:
+                audio_bytes = recording.getvalue()
+                fingerprint = hashlib.sha256(audio_bytes).hexdigest()
+                # A completed recording triggers a rerun. Decode it once, not
+                # again on every edit or unrelated widget interaction.
+                if st.session_state.get(processed_key) != fingerprint:
+                    st.session_state[processed_key] = fingerprint
+                    st.session_state.pop(transcript_key, None)
+                    st.session_state.pop(error_key, None)
+                    try:
+                        with st.spinner("Transcribing your recording..."):
+                            st.session_state[transcript_key] = transcribe_audio(audio_bytes)
+                    except ValueError as error:
+                        st.session_state[error_key] = str(error)
+                    except Exception:
+                        st.session_state[error_key] = (
+                            "Couldn't transcribe the recording. Check the local model setup and try again."
+                        )
+                if error_key in st.session_state:
+                    st.error(st.session_state[error_key])
+                    st.button(
+                        "Retry transcription", key=f"retry_{workspace}_{version}",
+                        on_click=lambda: st.session_state.pop(processed_key, None),
+                    )
             if transcript_key in st.session_state:
                 spoken = st.text_area("Review your message", key=transcript_key,
                                       help="Check the amounts and edit the text before sending.")

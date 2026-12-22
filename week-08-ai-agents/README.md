@@ -121,9 +121,9 @@ python download_voice_model.py
 
 Paste your Hugging Face token at the login prompt, not into your source code. The download script retrieves the publisher's full-context INT8 ONNX files (about 30 MiB) and checks their SHA-256 hashes. The files live under `models/voxnexus/offline-int8/`, which Git ignores. No Mistral key is necessary.
 
-3. Restart Streamlit. Expand **Use your voice** in Assistant, record a short English message (up to 60 seconds), click **Transcribe**, review or edit the transcription, then click **Send message**.
+3. Restart Streamlit. Expand **Use your voice** in Assistant, record a short English message (up to 60 seconds) and stop recording. VoxNexus transcribes it automatically; review or edit the transcription, then click **Send message**. If transcription fails, use **Retry transcription** or record another clip.
 
-`voice.py` reads the 16 kHz mono WAV recording, normalizes its samples and runs `sherpa_onnx.OfflineRecognizer` on the CPU. The recognizer is cached so it does not reload for every message. It uses the full-context quantized export, which is suitable for completed recordings. No audio is sent to a cloud transcription service, and no financial write occurs merely from recording or transcribing audio. The reviewed text goes through the same OpenAI agent loop as typed messages. This is a record-transcribe-review flow rather than live speech-to-speech streaming.
+`voice.py` reads the 16 kHz mono WAV recording, normalizes its samples and runs `sherpa_onnx.OfflineRecognizer` on the CPU. The recognizer is cached so it does not reload for every message. A recording fingerprint prevents repeated transcription during Streamlit reruns or transcript edits. It uses the full-context quantized export, which is suitable for completed recordings. No audio is sent to a cloud transcription service, and no financial write occurs merely from recording or transcribing audio. The reviewed text goes through the same OpenAI agent loop as typed messages. This is a record-transcribe-review flow rather than live speech-to-speech streaming.
 
 **Powered by VoxNexus.** The model is distributed under the [VoxNexus ASR Community License 1.0](https://huggingface.co/voxnexusai/VoxNexus-ASR-en-24M-v1#license). Review the terms; the publisher requires registration before commercial use and attribution. The inference runtime has its own license.
 
@@ -158,7 +158,7 @@ python agent.py --personal "I spent 12 dollars on lunch today."
 python -m unittest discover -s tests -v
 ```
 
-The recorded development run passed 25 tests. Tests cover exact totals, batch writes, persistent state, workspace isolation, duplicate tools, argument validation, the agent loop, navigation, dashboard refresh, WAV validation, offline recognizer configuration, model checksum verification and transcript review before submitting a write. OpenAI responses and VoxNexus decoding are mocked; real model and microphone tests are still required after downloading the gated weights.
+The recorded development run passed 27 tests. Tests cover exact totals, batch writes, persistent state, workspace isolation, duplicate tools, argument validation, the agent loop, navigation, dashboard refresh, WAV validation, offline recognizer configuration, model checksum verification, automatic transcription when a recording completes, retry handling, and transcript review before submitting a write. OpenAI responses and VoxNexus decoding are mocked; real model and microphone tests are still required after downloading the gated weights.
 
 ### Try it yourself
 

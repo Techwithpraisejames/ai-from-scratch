@@ -1,4 +1,4 @@
-"""Streamlit chat and a dashboard backed by the same SQLite ledger."""
+"""A compact expense dashboard, chat and optional voice input."""
 import os
 from datetime import date
 from decimal import Decimal
@@ -8,76 +8,66 @@ from dotenv import load_dotenv
 from openai import OpenAI
 
 from agent import run_agent
-from expense_tools import DATA, ExpenseStore
+from expense_tools import DATA, CATEGORIES, ExpenseStore
+from voice import DEFAULT_VOICE_MODEL, transcribe_audio
 
 load_dotenv()
-st.set_page_config(page_title="Expense Agent", page_icon="💳", layout="wide")
+st.set_page_config(page_title="Expense Agent", page_icon="💳", layout="wide",
+                   initial_sidebar_state="collapsed")
 
-workspace = st.sidebar.radio("Workspace", ["Demo", "My expenses"])
+# Limit cosmetic overrides to the page framing; native widgets remain accessible.
+st.markdown("""
+<style>
+.block-container { max-width: 1120px; padding-top: 2.5rem; padding-bottom: 2rem; }
+[data-testid="stMetric"] { background: #FFFFFF; border: 1px solid #E5E1E5;
+  border-radius: 12px; padding: 0.85rem 1rem; }
+[data-testid="stMetricValue"] { font-size: clamp(1.5rem, 3vw, 2rem); }
+h1 { font-size: 2rem !important; letter-spacing: -0.04em; }
+h2, h3 { letter-spacing: -0.025em; }
+</style>
+""", unsafe_allow_html=True)
+
+header, controls = st.columns([3, 1], vertical_alignment="center")
+with header:
+    st.title("Expense Agent")
+with controls:
+    workspace = st.selectbox("Workspace", ["Demo", "My expenses"])
+
 is_demo = workspace == "Demo"
-store = ExpenseStore(DATA / ("demo.sqlite3" if is_demo else "personal.sqlite3"), seed_demo=is_demo)
+store = ExpenseStore(DATA / ("demo-usd.sqlite3" if is_demo else "personal-usd.sqlite3"),
+                     seed_demo=is_demo)
 history_key = f"history_{workspace}"
+voice_key = f"voice_version_{workspace}"
 if history_key not in st.session_state:
     st.session_state[history_key] = []
+if voice_key not in st.session_state:
+    st.session_state[voice_key] = 0
 messages = st.session_state[history_key]
 
-st.sidebar.caption("Workspaces have separate local databases.")
-if st.sidebar.button("Clear conversation"):
-    messages.clear()
-    st.rerun()
-
-st.title("Expense Agent")
-st.caption("Record expenses, review spending and manage budgets through conversation. All amounts in NGN.")
-
+nav, period = st.columns([3, 1], vertical_alignment="center")
+with nav:
+    page = st.segmented_control("View", ["Assistant", "Overview", "Transactions"],
+                               default="Assistant", selection_mode="single",
+                               label_visibility="collapsed", key="navigation") or "Assistant"
 current_month = date.today().strftime("%Y-%m")
 months = sorted(set(store.available_months() + [current_month]), reverse=True)
-month = st.selectbox("Report month", months, key=f"month_{workspace}")
+with period:
+    month = st.selectbox("Report month", months, key=f"month_{workspace}",
+                         format_func=lambda value: date.fromisoformat(value + "-01").strftime("%b %Y"))
+
+
+def money(amount):
+    return f"${Decimal(amount):,.2f}"
+
 
 summary = store.get_spending_summary(month, None)
 budgets = store.get_budget_status(month, None)["categories"]
 transactions = store.get_transactions(month, None)["transactions"]
 
 spent, count, over = st.columns(3)
-spent.metric("Recorded spending", f"₦{Decimal(summary['total_ngn']):,.2f}")
+spent.metric("Total spending", money(summary["total_usd"]))
 count.metric("Transactions", summary["transaction_count"])
-over.metric("Budgets exceeded", sum(Decimal(row["remaining_ngn"]) < 0 for row in budgets))
-
-left, right = st.columns(2)
-with left:
-    st.subheader("Spending by category")
-    if summary["by_category_ngn"]:
-        st.bar_chart({
-            "Category": list(summary["by_category_ngn"]),
-            "NGN": [float(amount) for amount in summary["by_category_ngn"].values()],
-        }, x="Category", y="NGN", horizontal=True)
-    else:
-        st.info("No expenses recorded for this month.")
-with right:
-    st.subheader("Monthly budgets")
-    if budgets:
-        for row in budgets:
-            used = Decimal(row["spent_ngn"])
-            limit = Decimal(row["budget_ngn"])
-            remaining = Decimal(row["remaining_ngn"])
-            st.write(f"**{row['category'].title()}** · ₦{used:,.2f} / ₦{limit:,.2f}")
-            st.progress(float(min(used / limit, 1)))
-            st.caption(f"₦{abs(remaining):,.2f} {'over budget' if remaining < 0 else 'remaining'}")
-    else:
-        st.info("No budgets set for this month.")
-
-with st.expander("Recent transactions"):
-    if transactions:
-        st.dataframe(
-            [{"Date": row["date"], "Category": row["category"],
-              "Description": row["description"], "Amount (NGN)": row["amount_ngn"]}
-             for row in transactions[:10]],
-            hide_index=True,
-        )
-    else:
-        st.caption("No transactions yet.")
-
-st.divider()
-st.subheader("Chat with your expense agent")
+over.metric("Over-budget categories", sum(Decimal(row["remaining_usd"]) < 0 for row in budgets))
 
 
 def show_trace(trace):
@@ -92,28 +82,109 @@ def show_trace(trace):
             st.json(event["result"])
 
 
-for message in messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-        if message["role"] == "assistant":
-            show_trace(message["trace"])
-
-if question := st.chat_input("I spent ₦3,500 on lunch and ₦1,500 on transport today."):
+def submit_message(question):
+    """Text and voice share this exact agent path."""
     history = list(messages)
     messages.append({"role": "user", "content": question})
-    with st.chat_message("user"):
-        st.markdown(question)
-    with st.chat_message("assistant"):
-        if not os.getenv("OPENAI_API_KEY"):
-            answer, trace = "Add OPENAI_API_KEY to your .env file and restart the app.", []
-        else:
-            try:
-                with st.spinner("Working on your request..."):
-                    answer, trace = run_agent(
-                        question, OpenAI(), os.getenv("OPENAI_MODEL", "gpt-6.2-sol"), store, history
-                    )
-            except Exception:
-                answer, trace = "The request failed. Check your API key, model access and connection.", []
-        messages.append({"role": "assistant", "content": answer, "trace": trace})
-    # The dashboard is rendered again from the database after any write.
+    if not os.getenv("OPENAI_API_KEY"):
+        answer, trace = "Add your OpenAI API key to the .env file and restart the app.", []
+    else:
+        try:
+            with st.spinner("Working on it..."):
+                answer, trace = run_agent(
+                    question, OpenAI(), os.getenv("OPENAI_MODEL", "gpt-6.2-sol"),
+                    store, history,
+                )
+        except Exception:
+            answer, trace = "I couldn't complete that request. Check your API key and connection.", []
+    messages.append({"role": "assistant", "content": answer, "trace": trace})
+    # Refresh the summary after a completed database write.
     st.rerun()
+
+
+if page == "Overview":
+    left, right = st.columns([1, 1], gap="large")
+    with left:
+        st.subheader("Spending by category")
+        if summary["by_category_usd"]:
+            ranked = sorted(summary["by_category_usd"].items(), key=lambda item: Decimal(item[1]), reverse=True)
+            st.bar_chart({"Category": [category.title() for category, _ in ranked],
+                          "USD": [float(amount) for _, amount in ranked]},
+                         x="Category", y="USD", horizontal=True, color="#292329", height=270)
+        else:
+            st.info("No expenses recorded for this month.")
+    with right:
+        st.subheader("Monthly budgets")
+        if budgets:
+            st.dataframe([
+                {"Category": row["category"].title(), "Spent": money(row["spent_usd"]),
+                 "Budget": money(row["budget_usd"]),
+                 "Balance": ("−" if Decimal(row["remaining_usd"]) < 0 else "") +
+                 money(abs(Decimal(row["remaining_usd"])))}
+                for row in budgets
+            ], hide_index=True, width="stretch")
+            st.caption("Negative balance means spending has exceeded the budget.")
+        else:
+            st.info("No budgets set for this month.")
+
+elif page == "Transactions":
+    st.subheader("Transactions")
+    category = st.selectbox("Category", ["All"] + [item.title() for item in CATEGORIES])
+    rows = transactions if category == "All" else [
+        row for row in transactions if row["category"] == category.lower()
+    ]
+    if rows:
+        st.dataframe([{"Date": row["date"], "Category": row["category"].title(),
+                       "Description": row["description"], "Amount": money(row["amount_usd"])}
+                      for row in rows], hide_index=True, width="stretch")
+    else:
+        st.info("No matching transactions.")
+
+else:
+    heading, clear = st.columns([3, 1], vertical_alignment="center")
+    with heading:
+        st.subheader("Ask your agent")
+    with clear:
+        if st.button("Clear chat", key="clear_chat", width="stretch"):
+            messages.clear()
+            st.rerun()
+
+    with st.container(height=300, border=True):
+        if not messages:
+            st.markdown("**What would you like to do?**")
+            st.caption('Try “I spent $12 on lunch today” or “How much have I spent this month?”')
+        for message in messages:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+                if message["role"] == "assistant":
+                    show_trace(message["trace"])
+
+    # A recorded clip is never sent directly to the agent: review the transcript first.
+    with st.expander("Use your voice", icon=":material/mic:"):
+        if not os.getenv("MISTRAL_API_KEY"):
+            st.caption("Add MISTRAL_API_KEY to .env to enable microphone transcription.")
+        else:
+            version = st.session_state[voice_key]
+            transcript_key = f"transcript_{workspace}_{version}"
+            recording = st.audio_input(
+                "Record a message", key=f"audio_{workspace}_{version}",
+                on_change=lambda: st.session_state.pop(transcript_key, None),
+            )
+            if recording and st.button("Transcribe", key=f"transcribe_{workspace}_{version}"):
+                try:
+                    with st.spinner("Transcribing your recording..."):
+                        st.session_state[transcript_key] = transcribe_audio(
+                            recording.getvalue(), os.environ["MISTRAL_API_KEY"],
+                            os.getenv("MISTRAL_TRANSCRIBE_MODEL", DEFAULT_VOICE_MODEL),
+                        )
+                except Exception:
+                    st.error("Couldn't transcribe the recording. Check your Mistral key and try again.")
+            if transcript_key in st.session_state:
+                spoken = st.text_area("Review your message", key=transcript_key,
+                                      help="Check the amounts and edit the text before sending.")
+                if st.button("Send message", key=f"send_{workspace}_{version}", disabled=not spoken.strip()):
+                    st.session_state[voice_key] += 1
+                    submit_message(spoken)
+
+    if question := st.chat_input("Ask about your spending or log an expense..."):
+        submit_message(question)

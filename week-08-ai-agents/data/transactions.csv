@@ -1,55 +1,55 @@
-date,category,description,amount_ngn
-2026-10-01,housing,Monthly rent,180000
-2026-10-02,food,Market groceries,18500
-2026-10-03,transport,Ride to work,4500
-2026-10-05,utilities,Internet subscription,18000
-2026-10-07,food,Lunch,3500
-2026-10-09,shopping,Work shoes,28000
-2026-10-10,transport,Fuel,12000
-2026-10-12,utilities,Electricity,15000
-2026-10-14,food,Groceries,22000
-2026-10-15,entertainment,Cinema,6500
-2026-10-17,food,Restaurant,12500
-2026-10-19,transport,Ride to work,5000
-2026-10-21,shopping,Phone accessories,8500
-2026-10-23,food,Market groceries,17500
-2026-10-24,entertainment,Streaming subscription,4500
-2026-10-27,transport,Bus fares,3500
-2026-10-28,utilities,Mobile data,4000
-2026-10-30,food,Lunch,4000
-2026-11-01,housing,Monthly rent,180000
-2026-11-02,food,Market groceries,24500
-2026-11-04,transport,Ride to work,5500
-2026-11-05,utilities,Internet subscription,18000
-2026-11-06,food,Restaurant,18000
-2026-11-08,shopping,New headphones,42000
-2026-11-10,transport,Fuel,15000
-2026-11-12,utilities,Electricity,17000
-2026-11-13,food,Groceries,29000
-2026-11-15,entertainment,Concert ticket,15000
-2026-11-17,food,Cafe,6500
-2026-11-19,transport,Ride to work,6000
-2026-11-21,shopping,Clothing,24000
-2026-11-23,food,Market groceries,23500
-2026-11-24,entertainment,Streaming subscription,4500
-2026-11-26,transport,Bus fares,4000
-2026-11-28,utilities,Mobile data,4500
-2026-11-30,food,Restaurant,14000
-2026-12-01,housing,Monthly rent,180000
-2026-12-02,food,Market groceries,28000
-2026-12-03,transport,Ride to work,6000
-2026-12-05,utilities,Internet subscription,18000
-2026-12-06,food,Lunch,4500
-2026-12-08,shopping,Holiday gifts,35000
-2026-12-09,transport,Fuel,16000
-2026-12-10,utilities,Electricity,19000
-2026-12-12,food,Groceries,26000
-2026-12-13,entertainment,Cinema,7500
-2026-12-14,food,Restaurant,15000
-2026-12-15,transport,Ride to work,6500
-2026-12-16,shopping,Book,9500
-2026-12-17,food,Market groceries,21000
-2026-12-18,entertainment,Streaming subscription,4500
-2026-12-19,transport,Bus fares,4500
-2026-12-20,utilities,Mobile data,5000
-2026-12-21,food,Lunch,5000
+date,category,description,amount_usd
+2026-10-01,housing,Monthly rent,1200
+2026-10-02,food,Market groceries,62
+2026-10-03,transport,Ride to work,14
+2026-10-05,utilities,Internet subscription,55
+2026-10-07,food,Lunch,12
+2026-10-09,shopping,Work shoes,85
+2026-10-10,transport,Fuel,42
+2026-10-12,utilities,Electricity,65
+2026-10-14,food,Groceries,78
+2026-10-15,entertainment,Cinema,22
+2026-10-17,food,Restaurant,40
+2026-10-19,transport,Ride to work,16
+2026-10-21,shopping,Phone accessories,27
+2026-10-23,food,Market groceries,58
+2026-10-24,entertainment,Streaming subscription,14
+2026-10-27,transport,Bus fares,10
+2026-10-28,utilities,Mobile data,15
+2026-10-30,food,Lunch,13
+2026-11-01,housing,Monthly rent,1200
+2026-11-02,food,Market groceries,82
+2026-11-04,transport,Ride to work,18
+2026-11-05,utilities,Internet subscription,55
+2026-11-06,food,Restaurant,58
+2026-11-08,shopping,New headphones,135
+2026-11-10,transport,Fuel,48
+2026-11-12,utilities,Electricity,70
+2026-11-13,food,Groceries,95
+2026-11-15,entertainment,Concert ticket,50
+2026-11-17,food,Cafe,22
+2026-11-19,transport,Ride to work,20
+2026-11-21,shopping,Clothing,80
+2026-11-23,food,Market groceries,76
+2026-11-24,entertainment,Streaming subscription,14
+2026-11-26,transport,Bus fares,12
+2026-11-28,utilities,Mobile data,15
+2026-11-30,food,Restaurant,45
+2026-12-01,housing,Monthly rent,1200
+2026-12-02,food,Market groceries,90
+2026-12-03,transport,Ride to work,20
+2026-12-05,utilities,Internet subscription,55
+2026-12-06,food,Lunch,15
+2026-12-08,shopping,Holiday gifts,112
+2026-12-09,transport,Fuel,52
+2026-12-10,utilities,Electricity,78
+2026-12-12,food,Groceries,85
+2026-12-13,entertainment,Cinema,24
+2026-12-14,food,Restaurant,49
+2026-12-15,transport,Ride to work,22
+2026-12-16,shopping,Book,30
+2026-12-17,food,Market groceries,70
+2026-12-18,entertainment,Streaming subscription,14
+2026-12-19,transport,Bus fares,14
+2026-12-20,utilities,Mobile data,18
+2026-12-21,food,Lunch,16

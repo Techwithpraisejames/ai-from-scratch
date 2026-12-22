@@ -1,8 +1,9 @@
 # Practice: tool-calling agents
 
-1. Start the app, select Demo, and run the manual verification requests in the README. Inspect the tool traces and check each returned amount against the dashboard.
-2. Select My expenses. Ask the agent to set a budget for this month, then report two expense amounts in a single message. Verify that both are saved, that the budget reflects spending, and that the Demo records are unaffected.
-3. Restart the application and check the same month. Confirm that the expenses and budgets survive the restart. Clear only the conversation and verify that the records remain available.
-4. Ask a read-only question about an expenses category without a configured budget. The agent should distinguish an unset budget from zero remaining money.
-5. Try an invalid date or negative expense. The backend should refuse invalid data. Inspect the tool result and check that the transaction count has not changed.
-6. Extend the agent with a read-only tool that identifies the largest expense in a month. Add a strict schema, dispatch the function, and test it.
+1. Select Demo and try the conversational questions in the README. Inspect the tool calls and verify the figures in Overview and Transactions.
+2. Select My expenses. Say "My food budget this month is $300" and then "I spent $25 on groceries and $8 on coffee today." Check that the new records appear and that Demo is unchanged.
+3. Restart the application. Verify that your expenses and budgets remain saved, then clear only the chat and check the transaction history again.
+4. Ask about a category with no configured budget. The agent should distinguish an unset budget from a zero balance.
+5. Ask to record an invalid amount, such as a negative expense. Verify that the database count is unchanged.
+6. Optionally configure Voxtral, speak an expense into the microphone, correct any transcript errors, send it and inspect the same agent tool trace.
+7. Extend the agent with a read-only tool for the largest expense in a month. Add its schema, implement the function and test it.

@@ -12,19 +12,19 @@ CATEGORIES = ("housing", "food", "transport", "utilities", "shopping", "entertai
 DEMO_MONTHS = ("2026-10", "2026-11", "2026-12")
 
 
-def amount_to_kobo(amount_ngn):
-    """Convert a positive decimal naira amount to exact integer kobo."""
-    if not isinstance(amount_ngn, str) or not re.fullmatch(r"\d{1,10}(\.\d{1,2})?", amount_ngn):
-        raise ValueError("Provide a positive naira amount with at most two decimal places.")
-    kobo = int(Decimal(amount_ngn) * 100)
-    if kobo <= 0:
+def amount_to_cents(amount_usd):
+    """Convert a positive decimal dollar amount to exact integer cents."""
+    if not isinstance(amount_usd, str) or not re.fullmatch(r"\d{1,10}(\.\d{1,2})?", amount_usd):
+        raise ValueError("Provide a positive dollar amount with at most two decimal places.")
+    cents = int(Decimal(amount_usd) * 100)
+    if cents <= 0:
         raise ValueError("Amount must be greater than zero.")
-    return kobo
+    return cents
 
 
-def naira(kobo):
+def dollars(cents):
     """Return an exact decimal string for display and tool results."""
-    return f"{Decimal(kobo) / 100:.2f}"
+    return f"{Decimal(cents) / 100:.2f}"
 
 
 def validate_month(month):
@@ -42,7 +42,7 @@ def validate_category(category, optional=False):
 
 
 def validated_expense(expense):
-    if not isinstance(expense, dict) or set(expense) != {"date", "category", "description", "amount_ngn"}:
+    if not isinstance(expense, dict) or set(expense) != {"date", "category", "description", "amount_usd"}:
         raise ValueError("Each expense needs a date, category, description and amount.")
     day = expense["date"]
     if not isinstance(day, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
@@ -52,7 +52,7 @@ def validated_expense(expense):
     description = expense["description"]
     if not isinstance(description, str) or not 1 <= len(description.strip()) <= 200:
         raise ValueError("Provide a description of 1 to 200 characters.")
-    return day, expense["category"], description.strip(), amount_to_kobo(expense["amount_ngn"])
+    return day, expense["category"], description.strip(), amount_to_cents(expense["amount_usd"])
 
 
 class ExpenseStore:
@@ -69,14 +69,14 @@ class ExpenseStore:
                     date TEXT NOT NULL,
                     category TEXT NOT NULL,
                     description TEXT NOT NULL,
-                    amount_kobo INTEGER NOT NULL CHECK (amount_kobo > 0)
+                    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0)
                 )
             """)
             db.execute("""
                 CREATE TABLE IF NOT EXISTS budgets (
                     month TEXT NOT NULL,
                     category TEXT NOT NULL,
-                    amount_kobo INTEGER NOT NULL CHECK (amount_kobo > 0),
+                    amount_cents INTEGER NOT NULL CHECK (amount_cents > 0),
                     PRIMARY KEY (month, category)
                 )
             """)
@@ -100,14 +100,14 @@ class ExpenseStore:
         with (DATA / "transactions.csv").open(encoding="utf-8", newline="") as file:
             rows = [validated_expense(row) for row in csv.DictReader(file)]
         db.executemany(
-            "INSERT INTO expenses (date, category, description, amount_kobo) VALUES (?, ?, ?, ?)",
+            "INSERT INTO expenses (date, category, description, amount_cents) VALUES (?, ?, ?, ?)",
             rows,
         )
         with (DATA / "budgets.csv").open(encoding="utf-8", newline="") as file:
             budgets = list(csv.DictReader(file))
         db.executemany(
-            "INSERT INTO budgets (month, category, amount_kobo) VALUES (?, ?, ?)",
-            [(month, row["category"], amount_to_kobo(row["monthly_budget_ngn"]))
+            "INSERT INTO budgets (month, category, amount_cents) VALUES (?, ?, ?)",
+            [(month, row["category"], amount_to_cents(row["monthly_budget_usd"]))
              for month in DEMO_MONTHS for row in budgets],
         )
 
@@ -120,12 +120,12 @@ class ExpenseStore:
         with self.connect() as db:
             for day, category, description, amount in rows:
                 cursor = db.execute(
-                    "INSERT INTO expenses (date, category, description, amount_kobo) VALUES (?, ?, ?, ?)",
+                    "INSERT INTO expenses (date, category, description, amount_cents) VALUES (?, ?, ?, ?)",
                     (day, category, description, amount),
                 )
                 saved.append({"id": cursor.lastrowid, "date": day, "category": category,
-                              "description": description, "amount_ngn": naira(amount)})
-        return {"recorded": saved, "total_ngn": naira(sum(row[3] for row in rows))}
+                              "description": description, "amount_usd": dollars(amount)})
+        return {"recorded": saved, "total_usd": dollars(sum(row[3] for row in rows))}
 
     def get_transactions(self, month, category):
         validate_month(month)
@@ -139,7 +139,7 @@ class ExpenseStore:
             rows = db.execute(sql + " ORDER BY date DESC, id DESC", params).fetchall()
         transactions = [
             {"id": row["id"], "date": row["date"], "category": row["category"],
-             "description": row["description"], "amount_ngn": naira(row["amount_kobo"])}
+             "description": row["description"], "amount_usd": dollars(row["amount_cents"])}
             for row in rows
         ]
         return {"month": month, "category": category, "transactions": transactions}
@@ -148,7 +148,7 @@ class ExpenseStore:
         validate_month(month)
         validate_category(category, optional=True)
         sql = """
-            SELECT category, SUM(amount_kobo) AS total, COUNT(*) AS count
+            SELECT category, SUM(amount_cents) AS total, COUNT(*) AS count
             FROM expenses WHERE substr(date, 1, 7) = ?
         """
         params = [month]
@@ -160,29 +160,29 @@ class ExpenseStore:
         return {
             "month": month,
             "category": category,
-            "total_ngn": naira(sum(row["total"] for row in rows)),
+            "total_usd": dollars(sum(row["total"] for row in rows)),
             "transaction_count": sum(row["count"] for row in rows),
-            "by_category_ngn": {row["category"]: naira(row["total"]) for row in rows},
+            "by_category_usd": {row["category"]: dollars(row["total"]) for row in rows},
         }
 
-    def set_budget(self, month, category, amount_ngn):
+    def set_budget(self, month, category, amount_usd):
         """Create or replace one category budget for a specified month."""
         validate_month(month)
         validate_category(category)
-        amount = amount_to_kobo(amount_ngn)
+        amount = amount_to_cents(amount_usd)
         with self.connect() as db:
             db.execute("""
-                INSERT INTO budgets (month, category, amount_kobo) VALUES (?, ?, ?)
-                ON CONFLICT(month, category) DO UPDATE SET amount_kobo = excluded.amount_kobo
+                INSERT INTO budgets (month, category, amount_cents) VALUES (?, ?, ?)
+                ON CONFLICT(month, category) DO UPDATE SET amount_cents = excluded.amount_cents
             """, (month, category, amount))
-        return {"month": month, "category": category, "budget_ngn": naira(amount)}
+        return {"month": month, "category": category, "budget_usd": dollars(amount)}
 
     def get_budget_status(self, month, category):
         validate_month(month)
         validate_category(category, optional=True)
         sql = """
-            SELECT b.category, b.amount_kobo AS budget,
-                   COALESCE(SUM(e.amount_kobo), 0) AS spent
+            SELECT b.category, b.amount_cents AS budget,
+                   COALESCE(SUM(e.amount_cents), 0) AS spent
             FROM budgets b
             LEFT JOIN expenses e
                 ON e.category = b.category AND substr(e.date, 1, 7) = b.month
@@ -193,13 +193,13 @@ class ExpenseStore:
             sql += " AND b.category = ?"
             params.append(category)
         with self.connect() as db:
-            rows = db.execute(sql + " GROUP BY b.category, b.amount_kobo ORDER BY b.category", params).fetchall()
+            rows = db.execute(sql + " GROUP BY b.category, b.amount_cents ORDER BY b.category", params).fetchall()
         return {
             "month": month,
             "categories": [
-                {"category": row["category"], "budget_ngn": naira(row["budget"]),
-                 "spent_ngn": naira(row["spent"]),
-                 "remaining_ngn": naira(row["budget"] - row["spent"])}
+                {"category": row["category"], "budget_usd": dollars(row["budget"]),
+                 "spent_usd": dollars(row["spent"]),
+                 "remaining_usd": dollars(row["budget"] - row["spent"])}
                 for row in rows
             ],
         }

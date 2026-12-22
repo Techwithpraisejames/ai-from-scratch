@@ -58,7 +58,7 @@ Build a document-grounded company knowledge assistant with Python, NumPy, the Op
 
 ### Build Your First AI Agent
 
-Build a sample expense-tracking assistant that selects and executes Python tools using the OpenAI Responses API, then examine its tool calls in Streamlit.
+Build a conversational expense tracker that records expenses, manages budgets, and retrieves spending information using Python, SQLite and the OpenAI Responses API. Inspect the agent's tool calls and dashboard in Streamlit.
 
 - **Explore the materials:** [Lesson notes, source code, sample ledger, and exercises](week-08-ai-agents/README.md)
 

@@ -1,7 +1,8 @@
 # Practice: tool-calling agents
 
-1. Ask the six questions in the README and inspect the tool traces. Check the figures against the CSV data.
-2. Ask which category other than housing had the highest November spending and request its individual transactions. Which tool did the model choose first? Did it need another call to answer?
-3. Change the fictional November food spending by adding a transaction to the CSV. Re-run the same question and verify that the total changes.
-4. Ask for data outside the three available months. The agent should explain that the ledger cannot answer.
-5. Add a new read-only function that returns the largest transaction in a given month. Register it in the function map, add its schema, and test it.
+1. Start the app, select Demo, and run the manual verification requests in the README. Inspect the tool traces and check each returned amount against the dashboard.
+2. Select My expenses. Ask the agent to set a budget for this month, then report two expense amounts in a single message. Verify that both are saved, that the budget reflects spending, and that the Demo records are unaffected.
+3. Restart the application and check the same month. Confirm that the expenses and budgets survive the restart. Clear only the conversation and verify that the records remain available.
+4. Ask a read-only question about an expenses category without a configured budget. The agent should distinguish an unset budget from zero remaining money.
+5. Try an invalid date or negative expense. The backend should refuse invalid data. Inspect the tool result and check that the transaction count has not changed.
+6. Extend the agent with a read-only tool that identifies the largest expense in a month. Add a strict schema, dispatch the function, and test it.

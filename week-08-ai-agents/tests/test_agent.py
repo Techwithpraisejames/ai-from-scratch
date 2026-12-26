@@ -1,5 +1,4 @@
 import json
-import sqlite3
 import unittest
 from datetime import date
 from pathlib import Path
@@ -112,7 +111,7 @@ class LedgerTests(unittest.TestCase):
             before = store.get_spending_summary("2026-12", None)
             budgets = store.get_budget_status("2026-12", None)
             # Reproduce the v1 database shape before migration.
-            with sqlite3.connect(store.path) as db:
+            with store.connect() as db:
                 db.execute("DROP TABLE income")
                 db.execute("PRAGMA user_version = 1")
             migrated = ExpenseStore(store.path, seed_demo=seed)
